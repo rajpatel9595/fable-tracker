@@ -18,6 +18,21 @@ if (import.meta.env.DEV) {
   });
 }
 
+// PWA: offline shell + installability on iPhone/Android. Only in production
+// web builds — never in dev (cache pain) or Electron (file://, no SW).
+if (
+  import.meta.env.PROD &&
+  'serviceWorker' in navigator &&
+  !navigator.userAgent.includes('Electron') &&
+  (location.protocol === 'https:' || location.hostname === 'localhost')
+) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+    // Ask the browser to protect our storage from eviction where supported.
+    navigator.storage?.persist?.().catch(() => {});
+  });
+}
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>{isTray ? <TrayApp /> : <App />}</StrictMode>,
 );

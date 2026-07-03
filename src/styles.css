@@ -80,6 +80,11 @@ body.in-electron::before {
 }
 body.in-electron #root { padding-top: 54px; }
 
+/* Installed as an iPhone/Android home-screen app: respect the notch. */
+@media (display-mode: standalone) {
+  #root { padding-top: calc(30px + env(safe-area-inset-top)); }
+}
+
 h1, h2, h3 { font-family: var(--serif); font-weight: 500; margin: 0; }
 
 button {
