@@ -1,30 +1,85 @@
-import { friendlyDate, type DateKey } from '../dates';
-import { dayCredit, trend } from '../momentum';
+import { useMemo } from 'react';
+import { daysBetween, friendlyDate, type DateKey } from '../dates';
+import { dayCredit, momentumSeries, trend } from '../momentum';
 import type { AppData, Habit } from '../types';
 import HabitRow from './HabitRow';
 
 interface Props {
   data: AppData;
+  viewDate: DateKey; // the day being logged — today, or a recent day being backfilled
   today: DateKey;
   habits: Habit[]; // active, sorted
   selectedIndex: number;
+  onChangeDay: (delta: -1 | 1) => void;
+  onBackToToday: () => void;
   onTap: (habit: Habit) => void;
   onAdjust: (habit: Habit, delta: number) => void;
   onOpen: (habit: Habit) => void;
   banner?: React.ReactNode;
 }
 
-export default function TodayView({ data, today, habits, selectedIndex, onTap, onAdjust, onOpen, banner }: Props) {
-  const doneCount = habits.filter((h) => dayCredit(h, data.logs[h.id]?.[today]) >= 1).length;
+const SPARK_DAYS = 14;
+export const BACKFILL_LIMIT = 14; // how many days back a day can still be logged
+
+function dayTitle(viewDate: DateKey, today: DateKey): string {
+  const gap = daysBetween(viewDate, today);
+  if (gap === 1) return `Yesterday · ${friendlyDate(viewDate)}`;
+  return friendlyDate(viewDate);
+}
+
+export default function TodayView(props: Props) {
+  const { data, viewDate, today, habits, selectedIndex, banner } = props;
+  const isToday = viewDate === today;
+
+  const doneCount = habits.filter((h) => dayCredit(h, data.logs[h.id]?.[viewDate]) >= 1).length;
+  const fraction = habits.length ? doneCount / habits.length : 0;
+
+  // One momentum walk per habit; the sparkline is its tail.
+  const sparks = useMemo(() => {
+    const map: Record<string, number[]> = {};
+    for (const h of habits)
+      map[h.id] = momentumSeries(h, data.logs[h.id], data.pauses[h.id], today).slice(-SPARK_DAYS);
+    return map;
+  }, [habits, data.logs, data.pauses, today]);
 
   return (
     <>
       <header className="day-header">
-        <h1>{friendlyDate(today)}</h1>
+        <div className="day-nav">
+          <h1>{dayTitle(viewDate, today)}</h1>
+          <button
+            className="nav-arrow"
+            onClick={() => props.onChangeDay(-1)}
+            disabled={daysBetween(viewDate, today) >= BACKFILL_LIMIT}
+            aria-label="Previous day"
+          >
+            ‹
+          </button>
+          <button
+            className="nav-arrow"
+            onClick={() => props.onChangeDay(1)}
+            disabled={isToday}
+            aria-label="Next day"
+          >
+            ›
+          </button>
+        </div>
         <div className="sub">
-          {doneCount === habits.length
-            ? 'All done for today.'
-            : `${doneCount} of ${habits.length} done · ${habits.length - doneCount} remaining`}
+          <span>
+            {doneCount === habits.length
+              ? isToday
+                ? 'All done for today.'
+                : 'Everything logged for this day.'
+              : `${doneCount} of ${habits.length} done`}
+          </span>
+          {!isToday && (
+            <button className="back-to-today" onClick={props.onBackToToday}>
+              Back to today →
+            </button>
+          )}
+        </div>
+        <div className="day-progress" role="presentation">
+          <div style={{ width: `${fraction * 100}%` }} />
         </div>
       </header>
       {banner}
@@ -33,13 +88,14 @@ export default function TodayView({ data, today, habits, selectedIndex, onTap, o
           <HabitRow
             key={h.id}
             habit={h}
-            logged={data.logs[h.id]?.[today] ?? 0}
+            logged={data.logs[h.id]?.[viewDate] ?? 0}
             trendDir={trend(h, data.logs[h.id], data.pauses[h.id], today)}
+            spark={sparks[h.id] ?? []}
             selected={i === selectedIndex}
             index={i}
-            onTap={() => onTap(h)}
-            onAdjust={(d) => onAdjust(h, d)}
-            onOpen={() => onOpen(h)}
+            onTap={() => props.onTap(h)}
+            onAdjust={(d) => props.onAdjust(h, d)}
+            onOpen={() => props.onOpen(h)}
           />
         ))}
       </div>

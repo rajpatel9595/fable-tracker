@@ -6,13 +6,17 @@ const { app, BrowserWindow, shell } = require('electron');
 const path = require('path');
 
 function createWindow() {
+  const { nativeTheme } = require('electron');
   const win = new BrowserWindow({
     width: 680,
-    height: 860,
+    height: 880,
     minWidth: 360,
     minHeight: 500,
     title: 'Fable',
-    backgroundColor: '#faf8f4',
+    // Hidden title bar with inset traffic lights — the app draws its own
+    // drag strip (see body.in-electron in styles.css).
+    titleBarStyle: 'hiddenInset',
+    backgroundColor: nativeTheme.shouldUseDarkColors ? '#1c1b18' : '#f7f4ee',
     webPreferences: {
       contextIsolation: true,
       sandbox: true,

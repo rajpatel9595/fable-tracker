@@ -1,77 +1,106 @@
 # Fable — a calm habit journal
 
-A local-first habit tracker built around three ideas: logging must be one tap,
-a missed day must never reset your progress, and the question that matters is
-"trending up or drifting?", not "how long is my streak?".
+A local-first habit tracker for macOS (and the browser) built around three
+convictions:
 
-## The desktop app (normal daily use)
+1. **Logging must be one tap.** If daily entry feels like data entry, the
+   tracker has already failed.
+2. **A missed day must never reset progress.** Habits carry *momentum*: each
+   completion builds it, a miss decays it slightly. Come back after two weeks
+   and you're dented, not destroyed.
+3. **Trajectory beats tallies.** The question that matters is "trending up or
+   drifting?" — so every habit shows a momentum line, not a guilt calendar.
 
-Fable is installed as a regular macOS app — open it from **Applications**,
-Spotlight, or the Dock like anything else. No terminal needed. Your data is
-stored permanently inside the app's own storage
-(`~/Library/Application Support/Fable`) and survives quitting, restarting,
-and rebooting.
+No accounts, no cloud, no confetti. All data stays on your machine.
 
-To rebuild and reinstall the app after changing the code:
+## Using the app
 
-```sh
-npm run app:install   # builds and copies Fable.app into /Applications
+Fable installs as a normal macOS app — open it from Applications, Spotlight,
+or the Dock. Data persists in `~/Library/Application Support/fable-tracker`
+across quits, restarts, and reboots.
+
+### Daily flow
+
+- **Today** is home. Tap the circle to log a habit. Quantity and duration
+  habits (30 pushups, 20 min reading) log their full goal in one tap; the
+  − / + stepper records partial amounts, which earn proportional momentum.
+- **Missed yesterday?** Use the `‹ ›` arrows (or ←/→ keys) to step back up to
+  14 days and backfill. Forgiveness is a feature.
+- Tap a habit's name for its **momentum trend** over the last 12 weeks, plus
+  best run and this-week stats.
+- **Insights** holds an always-current reflection computed from your own
+  logs — strongest weekday, what's slipping, longest run. Every 7 days the
+  same honest observations appear as a card on Today. Never a canned quote.
+- **Pause** a habit (travel, injury) and it freezes instead of decaying.
+  **Archive** removes it from daily life but keeps history. **Export /
+  Import** moves your data as plain JSON.
+
+### Keyboard
+
+| Key | Action |
+| --- | --- |
+| `1`–`9` | Log habit *n* |
+| `↑` `↓` / `j` `k` + `Enter` | Navigate and log |
+| `←` `→` | Previous / next day (backfill) |
+| `n` | New habit |
+| `e` | Export JSON |
+| `Esc` | Back to Today |
+
+## The momentum model
+
+Momentum is a number in [0, 1] per habit, **recomputed from raw logs on every
+render** — never stored. Tweak the formula and your entire history is
+re-scored. Starting at 0 on the habit's creation day, each day applies one
+rule (see [src/momentum.ts](src/momentum.ts) for the full commentary):
+
 ```
+credit = min(loggedValue / target, 1)      # partial work counts partially
+
+paused day:   m unchanged                  # pausing freezes, never punishes
+credit > 0:   m += GAIN * credit * (1 - m) # gains fill remaining headroom
+credit == 0:  m *= DECAY                   # misses multiply, never reset
+```
+
+- **`GAIN = 0.15`** — build speed. ~9 consistent days reach 0.75. Because the
+  gain works on headroom `(1 - m)`, recovery after a gap is steep — returning
+  feels worth it.
+- **`DECAY = 0.95`** — forgiveness. One miss costs 5% of what you have; a
+  2-week gap keeps `0.95¹⁴ ≈ 49%`. A gap of *g* days keeps `DECAY^g`, so pick
+  the survival you want and work backwards.
+
+Trend per habit = momentum now vs 7 days ago → **building / steady /
+drifting** (dead band ±0.02 to avoid flapping).
 
 ## Development
 
 ```sh
 npm install
-npm run dev      # browser version at http://localhost:5173
-npm test         # momentum + insights math tests
-npm run app      # run the desktop app against a fresh build
+npm run dev          # browser version at http://localhost:5173
+npm test             # 15 unit tests on the momentum + insights math
+npm run app          # run the desktop shell against a fresh build
+npm run app:install  # rebuild Fable.app and replace it in /Applications
 ```
 
-Note: the browser version and the desktop app each have their own storage.
-Move data between them with **Habits → Export data as JSON** and
-**Habits → Import from JSON**.
+Reinstalling the app never touches your data — it lives outside the bundle.
 
-## Using it
+Dev-only console helpers in the browser: `__seedDemo()` (10 weeks of
+realistic history), `__seedDemo({ gap: 14 })` (return after an absence),
+`__resetData()`.
 
-- **Today** is home. One tap on the circle logs a habit. For quantity/duration
-  habits, one tap logs the full daily goal; the − / + stepper logs partial
-  amounts. Tap a habit's name to see its momentum trend.
-- **Keyboard:** `1`–`9` log habits, `↑`/`↓` + `Enter` navigate and log,
-  `n` new habit, `e` export, `Esc` back to Today.
-- **Pause** a habit (travel, injury) and it freezes — no decay while paused.
-  **Archive** removes it from daily life but keeps its history.
-- Every 7 days a short reflection appears, computed entirely from your own
-  logs. If there's nothing honest to say, it says nothing.
+### Architecture notes
 
-## The momentum formula
-
-Momentum is a number from 0 to 1 per habit, recomputed from raw logs on every
-render (never stored). Starting at 0 on the habit's creation day, each
-calendar day applies one rule:
-
-```
-credit = min(loggedValue / target, 1)      # partial work counts partially
-
-paused day:   m unchanged
-credit > 0:   m += GAIN * credit * (1 - m)
-credit == 0:  m *= DECAY
-```
-
-Both constants live at the top of [src/momentum.ts](src/momentum.ts):
-
-- **`GAIN = 0.15`** — build speed. Each completion closes 15% of the gap
-  between where you are and 1.0, so early days move fast and the top is an
-  asymptote you maintain rather than a ceiling you hit.
-- **`DECAY = 0.95`** — forgiveness. A missed day keeps 95% of your momentum.
-  A 2-week gap keeps `0.95^14 ≈ 49%` — dented, not destroyed.
-
-Tweak either constant and your entire history is re-scored under the new
-rules, since momentum is always derived from the raw logs.
-
-## Dev helpers (dev builds only, in the browser console)
-
-```js
-__seedDemo()            // ~10 weeks of realistic history for 3 sample habits
-__seedDemo({ gap: 14 }) // same, but as if returning after a 14-day absence
-__resetData()           // wipe back to first run
-```
+- React + TypeScript + Vite; zero runtime dependencies beyond React. Charts
+  are hand-rolled SVG.
+- All state lives in one `AppData` object, persisted synchronously to
+  `localStorage` on every mutation ([src/store.ts](src/store.ts)), with a
+  versioned schema and a `migrate()` hook.
+- The Electron shell ([electron/main.cjs](electron/main.cjs)) is a thin
+  sandboxed window; the renderer runs from `file://`. **Gotcha that bit us
+  once:** in Electron's sandboxed renderer, `window.scrollTo()` returns a
+  Promise — a concise-arrow `useEffect(() => window.scrollTo(0, 0))` makes
+  React treat that Promise as an effect cleanup and crash. Effects here
+  always use block bodies.
+- Native `alert()`/`confirm()` are banned (Electron focus bug on macOS +
+  they're ugly); use the in-app `Modal` component.
+- The app icon is generated by a PIL script; regenerate with
+  `python3 scripts/make_icon.py` if you restyle it.

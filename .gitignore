@@ -1,5 +1,6 @@
 node_modules/
 dist/
 release/
+build/icon.iconset/
 *.tsbuildinfo
 .DS_Store
