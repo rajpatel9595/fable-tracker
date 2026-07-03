@@ -11,6 +11,12 @@ export interface Habit {
   target?: number;
   /** Display unit, e.g. "pushups", "min". */
   unit?: string;
+  /**
+   * Times per week this habit expects (1–7). Absent = 7 (every day).
+   * With cadence < 7, a missed day only decays momentum when the trailing
+   * 7 days have fewer completions than the cadence — see momentum.ts.
+   */
+  cadence?: number;
   status: HabitStatus;
   createdAt: DateKey;
   sortOrder: number;
@@ -33,5 +39,9 @@ export interface AppData {
   meta: {
     lastOpenedDate: DateKey | null;
     lastReflectionDate: DateKey | null;
+    /** Optional quiet evening nudge; fires only when something is unlogged. */
+    reminder?: { enabled: boolean; time: string }; // time = "HH:MM"
+    /** Day the reminder last fired, so it never fires twice. */
+    lastReminderDate?: DateKey | null;
   };
 }

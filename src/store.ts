@@ -46,7 +46,7 @@ export function save(data: AppData): void {
 
 export function addHabit(
   data: AppData,
-  fields: { name: string; type: HabitType; target?: number; unit?: string },
+  fields: { name: string; type: HabitType; target?: number; unit?: string; cadence?: number },
 ): AppData {
   const habit: Habit = {
     id: crypto.randomUUID(),
@@ -54,6 +54,7 @@ export function addHabit(
     type: fields.type,
     target: fields.type === 'check' ? undefined : fields.target,
     unit: fields.type === 'check' ? undefined : fields.unit?.trim() || undefined,
+    cadence: fields.cadence,
     status: 'active',
     createdAt: todayKey(),
     sortOrder: Math.max(0, ...data.habits.map((h) => h.sortOrder + 1)),

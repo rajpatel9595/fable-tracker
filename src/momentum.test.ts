@@ -88,6 +88,51 @@ describe('momentum', () => {
   });
 });
 
+describe('cadence', () => {
+  /** Log on a repeating weekly pattern of weekday offsets, e.g. [0,2,4] = Mon/Wed/Fri. */
+  function logPattern(from: string, weeks: number, offsets: number[]): Record<string, number> {
+    const logs: Record<string, number> = {};
+    for (let w = 0; w < weeks; w++)
+      for (const o of offsets) logs[addDays(from, w * 7 + o)] = 1;
+    return logs;
+  }
+
+  it('a perfectly-on-pace 3×/week habit climbs instead of bleeding on off-days', () => {
+    const h = habit({ cadence: 3 });
+    const logs = logPattern(START, 6, [0, 2, 4]);
+    const end = addDays(START, 6 * 7 - 1);
+    const withCadence = momentumOn(h, logs, undefined, end);
+    const asDaily = momentumOn(habit(), logs, undefined, end);
+    expect(withCadence).toBeGreaterThan(asDaily);
+    expect(withCadence).toBeGreaterThan(0.75); // reads as a healthy habit
+  });
+
+  it('once the weekly target is met, remaining off-days do not decay', () => {
+    const h = habit({ cadence: 3 });
+    // Mon/Tue/Wed done, Thu–Sun off.
+    const logs = logPattern(START, 1, [0, 1, 2]);
+    const afterThird = momentumOn(h, logs, undefined, addDays(START, 2));
+    const endOfWeek = momentumOn(h, logs, undefined, addDays(START, 6));
+    expect(endOfWeek).toBeCloseTo(afterThird, 10);
+  });
+
+  it('falling behind the cadence still decays', () => {
+    const h = habit({ cadence: 3 });
+    const logs = logPattern(START, 1, [0]); // only one completion, then silence
+    const afterFirst = momentumOn(h, logs, undefined, START);
+    const muchLater = momentumOn(h, logs, undefined, addDays(START, 13));
+    expect(muchLater).toBeLessThan(afterFirst * 0.7);
+  });
+
+  it('cadence 7 behaves exactly like the default daily habit', () => {
+    const logs = logRange(START, 10);
+    delete logs[addDays(START, 4)];
+    const daily = momentumOn(habit(), logs, undefined, addDays(START, 9));
+    const explicit = momentumOn(habit({ cadence: 7 }), logs, undefined, addDays(START, 9));
+    expect(explicit).toBeCloseTo(daily, 10);
+  });
+});
+
 describe('trend', () => {
   it('reports building while completing, drifting during a gap', () => {
     const logs = logRange(START, 10);

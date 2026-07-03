@@ -24,8 +24,17 @@ across quits, restarts, and reboots.
 - **Today** is home. Tap the circle to log a habit. Quantity and duration
   habits (30 pushups, 20 min reading) log their full goal in one tap; the
   − / + stepper records partial amounts, which earn proportional momentum.
+- **Menu bar quick-log**: click the Fable curve in the macOS menu bar to log
+  today's habits without opening the window. The tray shows a count of
+  habits still open; closing the main window keeps Fable resident there.
+- **Weekly cadence**: a habit can expect "3× a week" instead of daily. Off-days
+  where you're on pace don't decay momentum at all — the row shows
+  "2 of 3 this week ✓" so you always know where you stand.
 - **Missed yesterday?** Use the `‹ ›` arrows (or ←/→ keys) to step back up to
   14 days and backfill. Forgiveness is a feature.
+- **Evening reminder** (optional, off by default): one silent notification at
+  a time you pick, only if something's unlogged, never twice a day. Configure
+  it under Habits. Works while the app is running or menu-bar resident.
 - Tap a habit's name for its **momentum trend** over the last 12 weeks, plus
   best run and this-week stats.
 - **Insights** holds an always-current reflection computed from your own
@@ -60,6 +69,11 @@ paused day:   m unchanged                  # pausing freezes, never punishes
 credit > 0:   m += GAIN * credit * (1 - m) # gains fill remaining headroom
 credit == 0:  m *= DECAY                   # misses multiply, never reset
 ```
+
+**Cadence:** a habit declaring `cadence: 3` ("3× a week") doesn't bleed on its
+planned off-days — a miss only decays when the trailing 7 days hold fewer
+completions than the cadence. Daily habits (the default) are unaffected by
+this rule.
 
 - **`GAIN = 0.15`** — build speed. ~9 consistent days reach 0.75. Because the
   gain works on headroom `(1 - m)`, recovery after a gap is steep — returning

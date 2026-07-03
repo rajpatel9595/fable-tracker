@@ -22,10 +22,15 @@ function expectedDays(data: AppData, habit: Habit, days: DateKey[]): DateKey[] {
   return days.filter((d) => d >= habit.createdAt && !isPausedOn(data.pauses[habit.id], d));
 }
 
+/** Habits that expect every day — cadence habits would skew day-of-week and run stats. */
+function dailyHabits(data: AppData): Habit[] {
+  return activeHabits(data).filter((h) => (h.cadence ?? 7) === 7);
+}
+
 /** Best and weakest day of the week by average completion over the last 28 days. */
 function dayOfWeekObservation(data: AppData, today: DateKey): Observation | null {
   const days = eachDay(addDays(today, -27), today);
-  const habits = activeHabits(data);
+  const habits = dailyHabits(data);
   const byDow: { sum: number; n: number }[] = WEEKDAYS.map(() => ({ sum: 0, n: 0 }));
 
   for (const habit of habits) {
@@ -67,10 +72,10 @@ function slippingObservation(data: AppData, today: DateKey): Observation | null 
   };
 }
 
-/** Longest sustained run (consecutive expected days with any credit) among active habits. */
+/** Longest sustained run (consecutive expected days with any credit) among daily habits. */
 function strongestRunObservation(data: AppData, today: DateKey): Observation | null {
   let best: { habit: Habit; run: number } | null = null;
-  for (const habit of activeHabits(data)) {
+  for (const habit of dailyHabits(data)) {
     const days = expectedDays(data, habit, eachDay(habit.createdAt, today));
     let run = 0;
     let longest = 0;

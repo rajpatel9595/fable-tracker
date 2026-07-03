@@ -6,6 +6,7 @@ export interface HabitFields {
   type: HabitType;
   target?: number;
   unit?: string;
+  cadence?: number;
 }
 
 interface Props {
@@ -25,6 +26,7 @@ export default function HabitForm({ initial, onSave, onCancel }: Props) {
   const [type, setType] = useState<HabitType>(initial?.type ?? 'check');
   const [target, setTarget] = useState(initial?.target ? String(initial.target) : '');
   const [unit, setUnit] = useState(initial?.unit ?? '');
+  const [cadence, setCadence] = useState(initial?.cadence ?? 7);
 
   const needsTarget = type !== 'check';
   const valid = name.trim().length > 0 && (!needsTarget || Number(target) > 0);
@@ -37,6 +39,7 @@ export default function HabitForm({ initial, onSave, onCancel }: Props) {
       type,
       target: needsTarget ? Number(target) : undefined,
       unit: needsTarget ? unit || (type === 'duration' ? 'min' : '') : undefined,
+      cadence: cadence === 7 ? undefined : cadence,
     });
   }
 
@@ -68,6 +71,17 @@ export default function HabitForm({ initial, onSave, onCancel }: Props) {
             </button>
           ))}
         </div>
+      </div>
+      <div>
+        <label htmlFor="hcadence">How often</label>
+        <select id="hcadence" value={cadence} onChange={(e) => setCadence(Number(e.target.value))}>
+          <option value={7}>Every day</option>
+          {[6, 5, 4, 3, 2, 1].map((n) => (
+            <option key={n} value={n}>
+              {n}× a week
+            </option>
+          ))}
+        </select>
       </div>
       {needsTarget && (
         <div className="form-row2">

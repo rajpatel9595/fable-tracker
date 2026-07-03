@@ -14,17 +14,21 @@ interface Props {
   onReorder: (habit: Habit, dir: -1 | 1) => void;
   onExport: () => void;
   onImport: (fileText: string) => void;
+  onReminderChange: (reminder: { enabled: boolean; time: string }) => void;
 }
 
 function describe(h: Habit): string {
-  if (h.type === 'check') return 'yes / no';
-  return `${h.target} ${h.unit ?? ''}${h.type === 'duration' && !h.unit ? 'min' : ''} daily`.trim();
+  const cadence = h.cadence ?? 7;
+  const when = cadence === 7 ? 'daily' : `${cadence}× a week`;
+  if (h.type === 'check') return `yes / no · ${when}`;
+  return `${h.target} ${h.unit ?? ''}${h.type === 'duration' && !h.unit ? 'min' : ''} ${when}`.trim();
 }
 
 export default function ManageHabits(props: Props) {
   const { data, addFormOpen, onAddFormOpen } = props;
   const [editingId, setEditingId] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const reminder = data.meta.reminder ?? { enabled: false, time: '20:30' };
   const sorted = [...data.habits].sort((a, b) => a.sortOrder - b.sortOrder);
   const current = sorted.filter((h) => h.status !== 'archived');
   const archived = sorted.filter((h) => h.status === 'archived');
@@ -117,6 +121,35 @@ export default function ManageHabits(props: Props) {
           {archived.map((h, i) => row(h, i, archived))}
         </div>
       )}
+
+      <div className="manage-section">
+        <h2>Reminder</h2>
+        <div className="manage-row reminder-row">
+          <div className="name">
+            Quiet evening nudge
+            <div className="meta">
+              One silent notification, only if something's unlogged. Desktop app only.
+            </div>
+          </div>
+          <input
+            type="time"
+            className="time-input"
+            value={reminder.time}
+            disabled={!reminder.enabled}
+            onChange={(e) => props.onReminderChange({ ...reminder, time: e.target.value })}
+            aria-label="Reminder time"
+          />
+          <button
+            className={`toggle ${reminder.enabled ? 'on' : ''}`}
+            role="switch"
+            aria-checked={reminder.enabled}
+            aria-label="Enable reminder"
+            onClick={() => props.onReminderChange({ ...reminder, enabled: !reminder.enabled })}
+          >
+            <span />
+          </button>
+        </div>
+      </div>
 
       <div className="manage-section" style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
         <button className="btn quiet" onClick={props.onExport}>

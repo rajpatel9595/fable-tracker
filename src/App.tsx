@@ -55,6 +55,14 @@ export default function App() {
     window.scrollTo(0, 0);
   }, [view]);
 
+  // Changes made in the other window (tray quick-log ↔ main) arrive as
+  // storage events; reload state so both views stay in step.
+  useEffect(() => {
+    const onStorage = () => setData(store.load());
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, []);
+
   // Roll the day over if the app is left open past midnight.
   useEffect(() => {
     const tick = () =>
@@ -272,6 +280,9 @@ export default function App() {
         onReorder={(h, dir) => setData((d) => store.reorderHabit(d, h.id, dir))}
         onExport={() => store.exportJSON(data)}
         onImport={importData}
+        onReminderChange={(reminder) =>
+          setData((d) => ({ ...d, meta: { ...d.meta, reminder } }))
+        }
       />
     );
   } else if (view.name === 'insights') {

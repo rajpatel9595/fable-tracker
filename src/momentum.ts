@@ -61,16 +61,28 @@ export function isPausedOn(pauses: PauseSpan[] | undefined, day: DateKey): boole
   return pauses.some((p) => day >= p.from && (p.to === undefined || day < p.to));
 }
 
-/** One momentum step: the three rules above, in order. */
-export function stepMomentum(m: number, credit: number, paused: boolean): number {
+/**
+ * One momentum step: the rules above, in order. `onPace` marks a miss day
+ * where the habit's weekly cadence is already met — an earned rest day that
+ * neither builds nor decays.
+ */
+export function stepMomentum(m: number, credit: number, paused: boolean, onPace = false): number {
   if (paused) return m;
   if (credit > 0) return m + GAIN * credit * (1 - m);
+  if (onPace) return m;
   return m * DECAY;
 }
 
 /**
  * Momentum for each day from habit creation through `today`, inclusive.
  * Returned array is parallel to eachDay(habit.createdAt, today).
+ *
+ * Cadence: a habit declaring "3× a week" (habit.cadence = 3) shouldn't bleed
+ * momentum on its four planned off-days. So on a miss day we count the
+ * completions in the trailing 7 days (that day and the 6 before): at or above
+ * cadence → earned rest, no decay; below → a real miss, normal decay.
+ * For daily habits (cadence 7, the default) a miss day can have at most 6
+ * trailing completions, so this rule never fires and behavior is unchanged.
  */
 export function momentumSeries(
   habit: Habit,
@@ -78,11 +90,22 @@ export function momentumSeries(
   pauses: PauseSpan[] | undefined,
   today: DateKey,
 ): number[] {
+  const cadence = habit.cadence ?? 7;
   const out: number[] = [];
+  // Rolling window: window[i % 7] = 1 if day i had credit, summed cheaply.
+  const window: number[] = [0, 0, 0, 0, 0, 0, 0];
+  let inWindow = 0;
   let m = 0;
+  let i = 0;
   for (const day of eachDay(habit.createdAt, today)) {
-    m = stepMomentum(m, dayCredit(habit, logs?.[day]), isPausedOn(pauses, day));
+    const credit = dayCredit(habit, logs?.[day]);
+    inWindow -= window[i % 7];
+    window[i % 7] = credit > 0 ? 1 : 0;
+    inWindow += window[i % 7];
+    const onPace = credit === 0 && inWindow >= cadence;
+    m = stepMomentum(m, credit, isPausedOn(pauses, day), onPace);
     out.push(m);
+    i++;
   }
   return out;
 }

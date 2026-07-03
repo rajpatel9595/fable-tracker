@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { daysBetween, friendlyDate, type DateKey } from '../dates';
+import { addDays, daysBetween, eachDay, friendlyDate, type DateKey } from '../dates';
 import { dayCredit, momentumSeries, trend } from '../momentum';
 import type { AppData, Habit } from '../types';
 import HabitRow from './HabitRow';
@@ -41,6 +41,19 @@ export default function TodayView(props: Props) {
       map[h.id] = momentumSeries(h, data.logs[h.id], data.pauses[h.id], today).slice(-SPARK_DAYS);
     return map;
   }, [habits, data.logs, data.pauses, today]);
+
+  // For "3× a week" habits: completions in the trailing 7 days ending on the
+  // viewed day, so the row can show "2 of 3 this week".
+  const weekCounts = useMemo(() => {
+    const map: Record<string, number> = {};
+    for (const h of habits) {
+      if ((h.cadence ?? 7) === 7) continue;
+      map[h.id] = eachDay(addDays(viewDate, -6), viewDate).filter(
+        (d) => dayCredit(h, data.logs[h.id]?.[d]) > 0,
+      ).length;
+    }
+    return map;
+  }, [habits, data.logs, viewDate]);
 
   return (
     <>
@@ -89,6 +102,7 @@ export default function TodayView(props: Props) {
             key={h.id}
             habit={h}
             logged={data.logs[h.id]?.[viewDate] ?? 0}
+            weekCount={weekCounts[h.id]}
             trendDir={trend(h, data.logs[h.id], data.pauses[h.id], today)}
             spark={sparks[h.id] ?? []}
             selected={i === selectedIndex}

@@ -5,6 +5,8 @@ import Sparkline from './Sparkline';
 interface Props {
   habit: Habit;
   logged: number; // the viewed day's raw value, 0 if none
+  /** For cadence habits: completions in the trailing week ending on the viewed day. */
+  weekCount?: number;
   trendDir: Trend;
   spark: number[]; // last ~14 days of momentum for the mini trace
   selected: boolean;
@@ -14,7 +16,7 @@ interface Props {
   onOpen: () => void;
 }
 
-export default function HabitRow({ habit, logged, trendDir, spark, selected, index, onTap, onAdjust, onOpen }: Props) {
+export default function HabitRow({ habit, logged, weekCount, trendDir, spark, selected, index, onTap, onAdjust, onOpen }: Props) {
   const credit = dayCredit(habit, logged);
   const done = credit >= 1;
   const partial = credit > 0 && credit < 1;
@@ -22,9 +24,15 @@ export default function HabitRow({ habit, logged, trendDir, spark, selected, ind
   // Stepper granularity: coarse for big targets so partial logging stays quick.
   const step = hasAmount ? (habit.target! >= 20 ? 5 : 1) : 1;
 
-  const progress = hasAmount
-    ? `${logged} / ${habit.target} ${habit.unit ?? (habit.type === 'duration' ? 'min' : '')}`.trim()
-    : null;
+  const cadence = habit.cadence ?? 7;
+  const parts: string[] = [];
+  if (hasAmount)
+    parts.push(`${logged} / ${habit.target} ${habit.unit ?? (habit.type === 'duration' ? 'min' : '')}`.trim());
+  if (cadence < 7 && weekCount !== undefined) {
+    const onPace = weekCount >= cadence;
+    parts.push(`${Math.min(weekCount, cadence)} of ${cadence} this week${onPace ? ' ✓' : ''}`);
+  }
+  const progress = parts.length ? parts.join(' · ') : null;
 
   return (
     <div className={`habit-row ${done ? 'done' : ''} ${partial ? 'partial' : ''} ${selected ? 'selected' : ''}`}>
